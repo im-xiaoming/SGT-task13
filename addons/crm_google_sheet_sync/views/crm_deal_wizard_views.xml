@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="crm_deal_wizard_form" model="ir.ui.view">
+        <field name="name">crm.deal.wizard.form</field>
+        <field name="model">crm.deal.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Create Deal">
+                <group>
+                    <field name="deal_name"/>
+                    <field name="partner_id"/>
+                    <field name="phone"/>
+                    <field name="email_from"/>
+                    <field name="expected_revenue"/>
+                    <field name="user_id"/>
+                    <field name="event_name"/>
+                    <field name="event_location"/>
+                </group>
+                <footer>
+                    <button name="action_create_deal"
+                            string="Create Deal"
+                            type="object"
+                            class="btn-primary"/>
+                    <button string="Cancel"
+                            special="cancel"
+                            class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_crm_deal_wizard" model="ir.actions.act_window">
+        <field name="name">Create Deal</field>
+        <field name="res_model">crm.deal.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="crm_deal_wizard_form"/>
+        <field name="target">new</field>
+    </record>
+
+    <menuitem id="menu_create_crm_deal"
+              name="Create Deal"
+              parent="crm.crm_menu_root"
+              action="action_crm_deal_wizard"
+              sequence="20"/>
+</odoo>
