@@ -59,22 +59,19 @@ class SyncJob(models.Model):
 
     def _send_deal_to_sheet(self, worksheet):
         self.ensure_one()
-
         row = self.lead_id._prepare_google_sheet_row()
         row[-1] = "success"
-
-        service = GoogleSheetService()
-        service.append_deal(worksheet, row)
-
-        self.write({"state": "success"})
-        self.lead_id.write({
-            "google_sheet_sync_status": "success",
+        GoogleSheetService().append_deal(worksheet, row)
+        self.write({
+            "state": "success",
+            "next_retry_at": False,
+            "error_message": False,
         })
+        self.lead_id.google_sheet_sync_status = "success"
 
     @api.model
     def _process_pending_jobs(self, worksheet):
         now = fields.Datetime.now()
-
         jobs = self.search([
             ("state", "=", "pending"),
             "|",
@@ -83,16 +80,13 @@ class SyncJob(models.Model):
         ], limit=20)
 
         for job in jobs:
-            job.attempt_count += 1
-
+            job.write({
+                "attempt_count": job.attempt_count + 1,
+                "last_attempt_at": now,
+            })
             try:
                 with self.env.cr.savepoint():
                     job._send_deal_to_sheet(worksheet)
-                    job.write({
-                        "next_retry_at": False,
-                        "error_message": False,
-                    })
-
             except Exception:
                 if job.attempt_count >= job.max_attempts:
                     job.write({
@@ -101,10 +95,30 @@ class SyncJob(models.Model):
                         "error_message": "Maximum attempts reached.",
                     })
                     job.lead_id.google_sheet_sync_status = "failed"
-
                 else:
                     job.write({
                         "state": "pending",
                         "next_retry_at": now + timedelta(minutes=5),
                         "error_message": "Sync failed. Retry scheduled.",
                     })
+
+    @api.model
+    def _sync_with_client(self, client):
+        worksheet = GoogleSheetService().get_worksheet(client)
+        self._process_pending_jobs(worksheet)
+
+    @api.model
+    def _cron_process_sync_jobs(self):
+        now = fields.Datetime.now()
+        jobs = self.search([
+            ("state", "=", "pending"),
+            "|",
+            ("next_retry_at", "=", False),
+            ("next_retry_at", "<=", now),
+        ], limit=1)
+        if not jobs:
+            return
+
+        # The service must supply an authorized client before cron can run.
+        client = GoogleSheetService().get_client()
+        self._sync_with_client(client)

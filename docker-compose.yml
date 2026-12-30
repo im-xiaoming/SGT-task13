@@ -12,7 +12,8 @@ services:
     restart: unless-stopped
 
   odoo:
-    image: odoo:19
+    build: .
+    image: odoo-google-sheet-sync:19
     container_name: google-sheet-odoo
     depends_on:
       - db
@@ -22,8 +23,12 @@ services:
       HOST: db
       USER: odoo
       PASSWORD: odoo
+      GOOGLE_SPREADSHEET_ID: ${GOOGLE_SPREADSHEET_ID}
+      GOOGLE_WORKSHEET_NAME: ${GOOGLE_WORKSHEET_NAME}
+      GOOGLE_SERVICE_ACCOUNT_FILE: /run/secrets/google-service-account.json
     volumes:
       - ./config:/etc/odoo
       - ./addons:/mnt/extra-addons
       - ./data/odoo:/var/lib/odoo
+      - ${GOOGLE_SERVICE_ACCOUNT_HOST_PATH:-./credentials/google-service-account.json}:/run/secrets/google-service-account.json:ro
     restart: unless-stopped

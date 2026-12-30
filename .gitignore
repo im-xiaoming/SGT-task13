@@ -154,6 +154,7 @@ activemq-data/
 # Environments
 .env
 .envrc
+/*.json
 .venv
 env/
 venv/
@@ -224,3 +225,4 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 data/
+*.json
