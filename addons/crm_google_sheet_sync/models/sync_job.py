@@ -1,4 +1,6 @@
-from odoo import models, fields
+from odoo import models, fields, api
+from ..services.google_sheet_service import GoogleSheetService
+from datetime import timedelta
 
 
 class SyncJob(models.Model):
@@ -54,3 +56,55 @@ class SyncJob(models.Model):
         string="Idempotency Key",
         copy=False,
     )
+
+    def _send_deal_to_sheet(self, worksheet):
+        self.ensure_one()
+
+        row = self.lead_id._prepare_google_sheet_row()
+        row[-1] = "success"
+
+        service = GoogleSheetService()
+        service.append_deal(worksheet, row)
+
+        self.write({"state": "success"})
+        self.lead_id.write({
+            "google_sheet_sync_status": "success",
+        })
+
+    @api.model
+    def _process_pending_jobs(self, worksheet):
+        now = fields.Datetime.now()
+
+        jobs = self.search([
+            ("state", "=", "pending"),
+            "|",
+            ("next_retry_at", "=", False),
+            ("next_retry_at", "<=", now),
+        ], limit=20)
+
+        for job in jobs:
+            job.attempt_count += 1
+
+            try:
+                with self.env.cr.savepoint():
+                    job._send_deal_to_sheet(worksheet)
+                    job.write({
+                        "next_retry_at": False,
+                        "error_message": False,
+                    })
+
+            except Exception:
+                if job.attempt_count >= job.max_attempts:
+                    job.write({
+                        "state": "failed",
+                        "next_retry_at": False,
+                        "error_message": "Maximum attempts reached.",
+                    })
+                    job.lead_id.google_sheet_sync_status = "failed"
+
+                else:
+                    job.write({
+                        "state": "pending",
+                        "next_retry_at": now + timedelta(minutes=5),
+                        "error_message": "Sync failed. Retry scheduled.",
+                    })

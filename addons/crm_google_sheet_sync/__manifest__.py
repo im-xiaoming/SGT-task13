@@ -19,6 +19,8 @@
         "security/ir.model.access.csv",
         "views/crm_lead_views.xml",
         "views/crm_deal_wizard_views.xml",
+        "views/sync_job_views.xml",
+        "data/sync_cron.xml",
     ],
 
     "installable": True,
